@@ -13,6 +13,8 @@
 //   propio archivo /api, porque el plan Hobby de Vercel tiene un límite
 //   de 12 Serverless Functions por deployment y ya estaba al límite —
 //   ver "Vercel" en CLAUDE.md.
+// - Todos los leads (contacto, colaborador, cotizacion) avisan además por
+//   Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID).
 // Público (sin auth): lo llaman formularios de visitantes, no el admin.
 const { dentroDelLimite, ipDesdeRequest } = require('../lib/rate-limit');
 const { supabaseServiceClient } = require('../lib/common');
@@ -310,6 +312,37 @@ async function enviarCotizacionAOS(data) {
   return (j && j.data) || {};
 }
 
+// Aviso por Telegram de cada lead nuevo (contacto, colaborador, cotizacion).
+// Sin parse_mode a propósito: lo que escriben los visitantes (<, *, _, etc.)
+// no puede romper el mensaje. Telegram limita a 4096 caracteres por mensaje.
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+
+const TITULO_TELEGRAM = {
+  contacto: 'Nuevo contacto web',
+  colaborador: 'Nueva solicitud de colaborador',
+  cotizacion: 'Nueva solicitud de presupuesto',
+};
+
+async function avisarTelegram(type, data, numero) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+  const filas = Object.entries(data || {})
+    .filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== '-')
+    .map(([k, v]) => k + ': ' + v)
+    .join('\n');
+  const texto = (TITULO_TELEGRAM[type] || 'Nuevo lead web')
+    + (numero ? ' (' + numero + ')' : '') + '\n\n' + filas;
+  const r = await fetch('https://api.telegram.org/bot' + TELEGRAM_BOT_TOKEN + '/sendMessage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: texto.slice(0, 4000) }),
+  });
+  if (!r.ok) {
+    const detalle = await r.text().catch(() => '');
+    throw new Error('Telegram respondió ' + r.status + ': ' + detalle);
+  }
+}
+
 
 // Refactorizado con handleApiRoute
 // NOTA: se responde con res.json({ok,...}) directo en vez de sendJSON/
@@ -370,7 +403,20 @@ module.exports = handleApiRoute(
       }
     } catch (e) {
       console.error('Error processing form:', e.message);
+      // Aunque falle el email o Bendito OS, el lead no se pierde: llega a Telegram.
+      try {
+        await avisarTelegram(type, data);
+      } catch (e2) {
+        console.error('Telegram failed:', e2.message);
+      }
       return res.status(502).json({ ok: false, error: 'Failed to send. Email: contacto@benditolab.com' });
+    }
+
+    // Non-blocking: aviso por Telegram
+    try {
+      await avisarTelegram(type, data, resultadoCotizacion && resultadoCotizacion.numero);
+    } catch (e) {
+      console.error('Telegram failed:', e.message);
     }
 
     // Non-blocking: CRM sync
