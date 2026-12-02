@@ -1,0 +1,122 @@
+From de897a6868bdd6e6e820c7f9c80ce3cd5f909feb Mon Sep 17 00:00:00 2001
+From: Bendito Lab <contacto@benditolab.com>
+Date: Wed, 2 Dec 2026 10:32:45 +0000
+Subject: [PATCH] =?UTF-8?q?P=C3=A1gina=20privada=20de=20colaboradores=20(s?=
+ =?UTF-8?q?olo=20por=20QR)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ colab-474nrtd1.html | 53 +++++++++++++++++++++++++++++++++++++++++++++
+ js/colab-qr.js      |  8 +++++++
+ vercel.json         | 11 ++++++++++
+ 3 files changed, 72 insertions(+)
+ create mode 100644 colab-474nrtd1.html
+ create mode 100644 js/colab-qr.js
+
+diff --git a/colab-474nrtd1.html b/colab-474nrtd1.html
+new file mode 100644
+index 0000000..433e421
+--- /dev/null
++++ b/colab-474nrtd1.html
+@@ -0,0 +1,53 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>Bendito Lab · Colaboradores</title>
++<meta name="robots" content="noindex, nofollow, noarchive">
++<meta name="referrer" content="no-referrer">
++<link rel="preconnect" href="https://fonts.googleapis.com">
++<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
++<style>
++:root{ --poppy:#E2704A; --cream:#F4F1E6; --deep:#17233F; --sun:#E8C24A; --sky:#2F8FEA; }
++*{box-sizing:border-box;}
++body{margin:0;background:var(--sky);min-height:100vh;font-family:'Inter',sans-serif;display:flex;justify-content:center;align-items:flex-start;padding:40px 20px;}
++a{color:inherit;text-decoration:none;}
++.pill:hover,.cta:hover{opacity:.9;}
++.card-wrap{max-width:420px;width:100%;text-align:center;}
++.card{background:var(--cream);border-radius:28px;padding:32px 24px 36px;}
++.card img.logo{height:96px;width:auto;display:block;margin:0 auto 14px;}
++.hello{font-weight:800;font-size:20px;color:var(--deep);margin-bottom:6px;}
++.tagline{font-weight:400;font-size:15px;line-height:1.45;color:var(--deep);margin-bottom:26px;}
++.links{display:flex;flex-direction:column;gap:14px;}
++.cta{background:var(--sun);color:var(--deep);font-weight:800;font-size:18px;padding:26px 20px;border-radius:16px;}
++.pill{background:var(--deep);color:var(--cream);font-weight:700;font-size:15px;padding:18px;border-radius:14px;}
++.handle{margin-top:30px;font-weight:700;font-size:15px;color:var(--deep);}
++</style>
++  <link rel="apple-touch-icon" href="/icon-web-180.png">
++  <link rel="icon" type="image/png" sizes="32x32" href="/icon-web-32.png">
++</head>
++<body data-color-bg="colab-fondo">
++
++<div class="card-wrap">
++  <div class="card" data-color-bg="colab-tarjeta">
++    <img class="logo" src="logo-bendito.png" alt="Bendito Lab">
++    <div class="hello"><span data-edit="colab.saludo">Hola</span><span id="colab-nombre"></span><span data-edit="colab.saludo-fin">, gracias por contar con nosotros</span></div>
++    <div class="tagline" data-edit="colab.tagline">Aquí tienes todo lo que necesitas para trabajar con Bendito Lab.</div>
++    <div class="links">
++      <a class="cta" href="https://wa.me/34694576931?text=Hola%20Silvia%2C%20te%20paso%20un%20contacto%20para%20un%20evento%3A%0A-%20Tipo%20de%20evento%3A%20%0A-%20Fecha%3A%20%0A-%20Lugar%3A%20%0A-%20N%C3%BAmero%20de%20invitados%3A%20%0A-%20Persona%20de%20contacto%20%28nombre%20y%20tel%C3%A9fono%20o%20email%29%3A%20" target="_blank" rel="noopener" data-link-id="colab-pasar-contacto" data-color-bg="colab-boton-principal"><span data-edit="colab.btn.pasar-contacto">PASAR UN CONTACTO →</span></a>
++      <a class="pill" href="#" data-link-id="colab-dossier-colaborador" data-color-bg="colab-boton"><span data-edit="colab.btn.dossier-colaborador">DOSSIER COLABORADOR →</span></a>
++      <a class="pill" href="#" data-link-id="colab-dossier-clientes" data-color-bg="colab-boton"><span data-edit="colab.btn.dossier-clientes">DOSSIER CLIENTES →</span></a>
++      <a class="pill" href="#" data-link-id="colab-condiciones" data-color-bg="colab-boton"><span data-edit="colab.btn.condiciones">CONDICIONES GENERALES →</span></a>
++      <a class="pill" href="area-clientes.html" data-link-id="colab-area-cliente" data-color-bg="colab-boton"><span data-edit="colab.btn.area-cliente">ÁREA DE CLIENTE →</span></a>
++      <a class="pill" href="contacto.html" data-link-id="colab-contacto" data-color-bg="colab-boton"><span data-edit="colab.btn.contacto">CONTACTO →</span></a>
++      <a class="pill" href="#" data-link-id="colab-fotografias" data-color-bg="colab-boton"><span data-edit="colab.btn.fotografias">FOTOGRAFÍAS PROMOCIONALES →</span></a>
++    </div>
++    <div class="handle" data-edit="colab.handle">@BENDITO_LAB</div>
++  </div>
++</div>
++
++<script src="js/bl-images.js" defer></script>
++<script src="js/colab-qr.js"></script>
++</body>
++</html>
+diff --git a/js/colab-qr.js b/js/colab-qr.js
+new file mode 100644
+index 0000000..6a87e02
+--- /dev/null
++++ b/js/colab-qr.js
+@@ -0,0 +1,8 @@
++// Página privada de colaboradores (solo por QR): saluda por el nombre que
++// llega en ?n=. Se escribe con textContent, nunca como HTML.
++(function () {
++  var n = new URLSearchParams(location.search).get('n') || '';
++  n = n.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ \-']/g, '').trim().slice(0, 40);
++  var el = document.getElementById('colab-nombre');
++  if (n && el) el.textContent = ' ' + n;
++})();
+diff --git a/vercel.json b/vercel.json
+index 4dafff8..6423ad8 100644
+--- a/vercel.json
++++ b/vercel.json
+@@ -14,6 +14,13 @@
+       },
+       "continue": true
+     },
++    {
++      "src": "/colab-474nrtd1(\\.html)?",
++      "headers": {
++        "X-Robots-Tag": "noindex, nofollow, noarchive"
++      },
++      "continue": true
++    },
+     {
+       "src": "/area-clientes(\\.html)?",
+       "headers": {
+@@ -64,6 +71,10 @@
+       "src": "/colaboradores",
+       "dest": "/colaboradores.html"
+     },
++    {
++      "src": "/colab-474nrtd1",
++      "dest": "/colab-474nrtd1.html"
++    },
+     {
+       "src": "/dilo-bonito(\\.html)?",
+       "status": 301,
+-- 
+2.43.0
+
