@@ -17,7 +17,7 @@
 | 3 | `index.html`: 5 imágenes del carrusel apuntaban a `.jpg` inexistentes (son `.webp`) | Bajo | ✅ Corregido |
 | 4 | `unete.html`: `<script>` inline redundante que la CSP bloquea | Bajo | ✅ Corregido |
 | 5 | `area-clientes.html` y `link-bio.html` usaban `toggleNav` sin cargar `nav.js` | Bajo (latente) | ✅ Corregido con guard en 9 bundles |
-| 6 | Código muerto: `js/bl-api.js` (23 páginas) y bloque del menú duplicado en 10 archivos | Info | ✅ `bl-api.js` eliminado; guard unificado |
+| 6 | Código muerto y duplicación: `js/bl-api.js` (23 páginas) y el bloque del menú copiado en 10 archivos | Info | ✅ `bl-api.js` eliminado; menú unificado en `js/nav.js` |
 
 **Conclusión:** el bug de la ficha de producto era el único de su clase que llegaba al usuario. No hay más páginas que aborten al cargar.
 
@@ -85,7 +85,7 @@
 
 - `js/bl-api.js` lo cargaban **23 páginas** con `defer` y nadie usaba su global `BL_API` (0 referencias en el repo y en el editor visual). Eliminado: 24 etiquetas `<script>` menos y el archivo borrado.
   - ⚠️ `apps/leads-bendito-main` tiene **su propio** `js/bl-api.js` con la misma variable global pero otra API; no se ha tocado.
-- El bloque del menú sigue duplicado en 10 archivos (pendiente de arquitectura, ver §4), pero ya no divergen.
+- **Menú unificado**: el bloque (enganche de la hamburguesa + cierre al pulsar un enlace) estaba copiado en 10 bundles, y por esa duplicación uno se quedó sin guard y tumbó la ficha de producto. Ahora vive solo en `js/nav.js`, que se autoinicia en `DOMContentLoaded` si algún día se carga desde el `<head>`. `index.html` mantiene su implementación aparte (`#nav-ham`, en `js/index-1.js` / `js/index-3.js`) porque usa otro marcado.
 
 ---
 
@@ -98,14 +98,24 @@
 5. **Service worker**: purge de cachés viejas + network-first, medido por peticiones que llegan al servidor (ver 2.2).
 6. **Sintaxis**: `node --check` en todos los `.js` y en `api/producto.js` / `sw.js`.
 
+### 3.1 Verificado en producción (tras desplegar, 10/12/2026)
+
+Chrome headless + CDP contra `www.benditolab.com`, en dos fichas reales (una con guía de tallas):
+
+- **Guía de tallas**: el botón abre el modal (`display:flex`) con la tabla, y el ✕ lo cierra.
+- **Pedir presupuesto**: abre (`block`), el ✕ lo cierra (`none`) y se restaura el scroll.
+- **Service worker**: 1 registro activo y caché `bendito-html-v32` (las `v31` ya no están).
+- **0 errores de JS** en la ficha.
+
+Los cambios se desplegaron vía PR #136.
+
 ---
 
 ## 4. Pendientes (decisiones, no bugs)
 
-1. **Contenido muerto:** `index.html` + `js/index-1/2/3.js` (~24 KB + ~18 KB) y `unete.html`. No se han borrado: el repo no está bajo git y borrar páginas es irreversible sin confirmación.
-2. **Unificar el bloque del menú**: moverlo a `js/nav.js` y quitarlo de los 10 bundles.
-3. **Tests**: `lib/precios-lote.test.js` necesita `npm install` (`@supabase/supabase-js`). Los otros dos pasan (10 + 4).
-4. **Repo sin git**: no hay historial; conviene inicializarlo y subirlo.
+1. **Contenido muerto:** `index.html` + `js/index-1/2/3.js` (~24 KB + ~18 KB) y `unete.html`. Se dejan a propósito: `index.html` está pendiente de revisión por si se quiere recuperar como portada.
+2. **Tests**: `lib/precios-lote.test.js` necesita `npm install` (`@supabase/supabase-js`). Los otros dos pasan (10 + 4).
+3. **Duplicación restante**: `index.html` es el único que mantiene su propio `toggleNav`; si se reviviera, conviene migrarlo a `js/nav.js`.
 
 ---
 
