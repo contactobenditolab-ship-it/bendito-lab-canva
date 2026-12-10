@@ -21,6 +21,8 @@
 
 **Conclusión:** el bug de la ficha de producto era el único de su clase que llegaba al usuario. No hay más páginas que aborten al cargar.
 
+La verificación en producción (3.2) destapó además **tres handlers inline bloqueados por la CSP**, ya corregidos: menú "¿Qué necesitas?" del catálogo, fallback "Sin imagen" y botón de cambiar cookies (§2.7).
+
 ---
 
 ## 2. Hallazgos
@@ -87,6 +89,18 @@
   - ⚠️ `apps/leads-bendito-main` tiene **su propio** `js/bl-api.js` con la misma variable global pero otra API; no se ha tocado.
 - **Menú unificado**: el bloque (enganche de la hamburguesa + cierre al pulsar un enlace) estaba copiado en 10 bundles, y por esa duplicación uno se quedó sin guard y tumbó la ficha de producto. Ahora vive solo en `js/nav.js`, que se autoinicia en `DOMContentLoaded` si algún día se carga desde el `<head>`. `index.html` mantiene su implementación aparte (`#nav-ham`, en `js/index-1.js` / `js/index-3.js`) porque usa otro marcado.
 
+### 2.7 Handlers inline bloqueados por la CSP (corregido, 10/12/2026)
+
+Salieron al verificar el catálogo con datos reales en producción (ver 3.2). Los tres venían de la misma causa: la CSP (`script-src 'self'`) bloquea cualquier handler inline, y estos seguían en el código.
+
+1. **Menú "¿Qué necesitas?" del catálogo (medio).** No se pintaba nunca: el `fetch` a `app.benditolab.com/api/public/necesidades` lo bloqueaba `connect-src`. Además ese GET **no manda CORS**, así que la llamada directa del navegador tampoco habría funcionado con la CSP abierta, y el código leía `d.necesidades` cuando Bendito OS responde `{ success, data: { necesidades } }`. Arreglo: rewrite same-origin en `vercel.json` (`/api/os-necesidades[/…]` → OS) y `js/catalogo-2.js` pide al proxy y desenvuelve `data`. La CSP no se relaja.
+2. **Fallback "Sin imagen" (bajo).** `js/catalogo-comun.js` usaba `onerror="…Sin imagen…"` en las tarjetas y en la ficha; la CSP lo bloquea y la imagen se queda rota. Arreglo: `vigilarImagenRota()` engancha el evento por JS.
+3. **Botón "Cambiar mi elección de cookies" (bajo-media).** `onclick` inline en los **10 bundles**; al pulsarlo no pasaba nada. Arreglo: `data-cookie-reset` + listener al abrir el modal (`abrirModal`).
+
+Efecto colateral que desaparece: ~48-100 violaciones de CSP por carga de catálogo/ficha que tapaban errores reales en consola.
+
+Verificado en local con Chrome real y **la CSP de `vercel.json` aplicada a todas las respuestas**: barra con las 8 necesidades, filtro y "Ver todo el catálogo" funcionando; 48 tarjetas sin `onerror`, el evento `error` sustituye la imagen por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP**; deep-link del detalle intacto. Desplegado en el PR #139.
+
 ---
 
 ## 3. Verificación
@@ -108,6 +122,17 @@ Chrome headless + CDP contra `www.benditolab.com`, en dos fichas reales (una con
 - **0 errores de JS** en la ficha.
 
 Los cambios se desplegaron vía PR #136.
+
+### 3.2 Superficies que faltaban (10/12/2026, producción)
+
+| # | Verificación | Resultado |
+|---|--------------|-----------|
+| 5 | Presupuesto de punta a punta | ✅ `POST /api/contact` → **200** con `numero: SOL-24D7EB` en 3,7 s; pantalla "Todo listo" + "Enviado", formulario oculto, sin recargar. Lead creado en Bendito OS (el número lo devuelve OS al insertar). Quedó **una solicitud real** marcada `PRUEBA AUTOMATICA - ignorar (auditoria web)` con `contacto@benditolab.com`. |
+| 6 | Grid del catálogo con datos reales | ✅ 48 artículos en `/api/catalogo` → 48 tarjetas, 48 enlaces únicos a `/producto/…`, 48/48 imágenes cargadas. Clic → ficha correcta (título + imagen). Deep-link `?articulo=<id>` → modal con el artículo; ✕ lo cierra y limpia el parámetro. |
+| 7 | Móvil real (< 900 px) | ✅ A 390×844 y 899×844 (UA de iPhone, touch): hamburguesa visible, menú a pantalla completa con 7 enlaces, cierra al volver a tocar y al tocar un enlace. Modales de detalle, presupuesto y legal caben sin desborde horizontal; el botón ENVIAR queda dentro del ancho. A 901 px vuelve el menú de escritorio. |
+| 8 | Aviso de "versión nueva" del SW | ✅ Simulado con dos publicaciones en servidor local (v32 → v33 → v34, mismo `sw.js` y `js/sw-updater.js`): aparece el banner, "Ahora no" lo cierra y "Recargar" recarga dejando solo cachés `v34`. Sin cambio de versión no aparece. |
+
+Nota del punto 5: la fila "Estimación" no salió porque `/api/contact` no devolvió `estimacion` (la solicitud no llevaba técnica); es el comportamiento previsto (se oculta en vez de enseñar un precio incompleto). La entrega efectiva de email/Telegram no se puede comprobar desde la sesión: el 200 garantiza que Resend aceptó el envío; Telegram no bloquea la respuesta.
 
 ---
 
@@ -143,5 +168,7 @@ Los identificadores (`#9` … `#14`) son **estables**: se citan en conversacione
 
 ## 7. Límites
 
-- El grid del catálogo no se ejercitó con artículos reales (la API simulada devuelve 0). Las tarjetas del grid son enlaces a `/producto/…`, cuyo flujo sí está verificado; el modal de detalle del catálogo solo se abre con el deep-link `?articulo=<id>` y comparte código con lo probado.
-- No se ha verificado contra la web en producción.
+- El grid del catálogo **sí** se ejercitó con los 48 artículos reales en producción (3.2), deep-link incluido.
+- La web **sí** está verificada en producción (3.1 y 3.2).
+- Sigue sin verificarse desde aquí: la entrega real del email y del aviso de Telegram del punto 5 (hace falta la bandeja/canal), y el aviso de versión nueva tras un deploy real (probado en local con el mismo código).
+- Las **recomendaciones** por necesidad están vacías en Bendito OS (`articulos: []` en las 8 necesidades), así que al filtrar sale el mensaje "Todavía no tenemos artículos destacados…". Es contenido, no código: hasta que se curen en OS, el menú sirve para navegar pero no filtra.

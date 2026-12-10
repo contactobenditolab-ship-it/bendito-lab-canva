@@ -15,7 +15,7 @@
 // invalidar a mano en el futuro: subir VERSION (scripts/bump-sw-version.js
 // sustituye las constantes por ti).
 
-const VERSION = 'v32';
+const VERSION = 'v33';
 const HTML_CACHE = 'bendito-html-' + VERSION;
 const ASSET_CACHE = 'bendito-assets-' + VERSION;
 const CACHES_ACTUALES = [HTML_CACHE, ASSET_CACHE];

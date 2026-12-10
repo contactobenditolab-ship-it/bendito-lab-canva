@@ -217,7 +217,10 @@ function abrirArticuloDesdeUrl() {
 // vía el endpoint público /api/public/necesidades[/recomendaciones]. Si
 // falla o no hay ninguna necesidad activa, el menú simplemente no se
 // muestra y el catálogo funciona igual que antes (por categoría).
-var NECESIDADES_API = 'https://app.benditolab.com';
+// Se pide al proxy same-origin (/api/os-necesidades, ver vercel.json): la CSP
+// del sitio es 'self' y app.benditolab.com no manda CORS en el GET, así que la
+// llamada directa desde el navegador no funcionaba ni con la CSP abierta.
+var NECESIDADES_API = '/api/os-necesidades';
 var necesidadActiva = null;
 // Resultados de la necesidad activa, para que pintarGrid() pueda
 // reordenarlos sin tener que volver a llamar a la API cada vez que
@@ -227,9 +230,10 @@ var MSG_VACIO_NECESIDAD = 'Todavía no tenemos artículos destacados para esta n
 
 async function cargarNecesidades() {
   try {
-    var r = await fetch(NECESIDADES_API + '/api/public/necesidades');
+    var r = await fetch(NECESIDADES_API);
     var d = await r.json();
-    renderNecesidades(d.necesidades || []);
+    var datos = d.data || d; // Bendito OS responde { success, data }
+    renderNecesidades(datos.necesidades || []);
   } catch (e) {
     // silencioso: sin menú de necesidades, el catálogo sigue funcionando
   }
@@ -276,10 +280,11 @@ async function aplicarFiltroNecesidad(slug, nombre) {
   var cont = document.getElementById('catalogo-grid');
   cont.innerHTML = '<p class="catalogo-cargando">Cargando…</p>';
   try {
-    var r = await fetch(NECESIDADES_API + '/api/public/necesidades/recomendaciones?necesidad=' + encodeURIComponent(slug));
+    var r = await fetch(NECESIDADES_API + '/recomendaciones?necesidad=' + encodeURIComponent(slug));
     var d = await r.json();
     if (!r.ok) throw new Error(d.error || 'Error');
-    ARTICULOS_NECESIDAD_ACTIVA = (d.articulos || []).map(function(x){ return x.catalogo_articulos; }).filter(Boolean);
+    var datos = d.data || d; // Bendito OS responde { success, data }
+    ARTICULOS_NECESIDAD_ACTIVA = (datos.articulos || []).map(function(x){ return x.catalogo_articulos; }).filter(Boolean);
     pintarGrid();
   } catch (e) {
     cont.innerHTML = '<p class="catalogo-vacio">No se han podido cargar los resultados. Prueba de nuevo o escríbenos a <a href="mailto:contacto@benditolab.com">contacto@benditolab.com</a>.</p>';

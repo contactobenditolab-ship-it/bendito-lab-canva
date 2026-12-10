@@ -179,6 +179,17 @@ function renderSwatchesTarjeta(coloresResueltos) {
   return '<div class="card-swatches">' + swatches + (resto > 0 ? '<span class="swatch-more">+' + resto + '</span>' : '') + '</div>';
 }
 
+// La CSP (script-src 'self') bloquea los handlers inline, `onerror` incluido:
+// el fallback "Sin imagen" se engancha por JS en vez de con un atributo. Antes
+// el navegador ni siquiera ejecutaba el handler y la imagen quedaba rota.
+function vigilarImagenRota(img) {
+  img.addEventListener('error', function () {
+    var span = document.createElement('span');
+    span.textContent = 'Sin imagen';
+    img.replaceWith(span);
+  }, { once: true });
+}
+
 function renderGridEn(containerId, lista, mensajeVacio) {
   ARTICULOS_MOSTRADOS = lista;
   var cont = document.getElementById(containerId);
@@ -190,8 +201,7 @@ function renderGridEn(containerId, lista, mensajeVacio) {
 
   cont.innerHTML = lista.map(function(a){
     var img = a.imagen_principal_url
-      ? '<img src="' + escapeHtml(a.imagen_principal_url) + '" alt="' + escapeHtml(a.nombre) + '" loading="lazy" ' +
-        'onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement(\'span\'),{textContent:\'Sin imagen\'}));">'
+      ? '<img src="' + escapeHtml(a.imagen_principal_url) + '" alt="' + escapeHtml(a.nombre) + '" loading="lazy">'
       : '<span>Sin imagen</span>';
     var href = urlProducto(a);
     var precio = (a.precio_desde != null) ? '<div class="card-precio">Desde <b>' + a.precio_desde.toFixed(2) + '€</b></div>' : '';
@@ -206,6 +216,8 @@ function renderGridEn(containerId, lista, mensajeVacio) {
       '</a>'
     );
   }).join('');
+
+  Array.prototype.forEach.call(cont.querySelectorAll('img'), vigilarImagenRota);
 }
 
 // ── Ordenación del listado (nombre A-Z, precio asc/desc) ──────────────────
@@ -677,8 +689,7 @@ function actualizarUrlArticulo(articuloId) {
 // #md-contenido directamente en la página en vez de dentro de un modal.
 function renderFichaProducto(a) {
   var img = a.imagen_principal_url
-    ? '<img id="img-principal" src="' + escapeHtml(a.imagen_principal_url) + '" alt="' + escapeHtml(a.nombre) + '" ' +
-      'onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement(\'span\'),{textContent:\'Sin imagen\'}));">'
+    ? '<img id="img-principal" src="' + escapeHtml(a.imagen_principal_url) + '" alt="' + escapeHtml(a.nombre) + '">'
     : '<span>Sin imagen</span>';
 
   var atributosDetalle = [
@@ -755,6 +766,9 @@ function renderFichaProducto(a) {
         '<p class="mp-precio-aprox">Precio aproximado. El presupuesto final puede variar según diseño y detalles del pedido.</p>' +
       '</div>' +
     '</div>';
+
+  var imgPrincipal = document.getElementById('img-principal');
+  if (imgPrincipal) vigilarImagenRota(imgPrincipal);
 
   document.getElementById('btn-cerrar-detalle').addEventListener('click', cerrarModalDetalle);
   var btnGuiaTallas = document.getElementById('btn-guia-tallas');

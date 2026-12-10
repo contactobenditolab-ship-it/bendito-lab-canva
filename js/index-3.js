@@ -93,13 +93,19 @@ var textoCookies = `<h2 style="color:#17233F;margin-top:0">Política de cookies<
 
 <h3>Cambiar de opinión</h3>
 <p>Puedes cambiar tu elección cuando quieras. Al pulsar el botón se borra tu preferencia y vuelve a salir el aviso.</p>
-<p><button onclick="localStorage.removeItem('bl_cookie_consent');location.reload();" style="background:#17233F;color:#fff;border:none;padding:10px 18px;border-radius:6px;cursor:pointer;font-size:13px;">Cambiar mi elección de cookies</button></p>
+<p><button type="button" data-cookie-reset style="background:#17233F;color:#fff;border:none;padding:10px 18px;border-radius:6px;cursor:pointer;font-size:13px;">Cambiar mi elección de cookies</button></p>
 <p>También puedes borrarlas desde tu navegador (Chrome, Firefox, Safari o Edge, en el apartado de privacidad) o desactivar Google Analytics con su complemento oficial: <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">tools.google.com/dlpage/gaoptout</a>.</p>
 
 <p style="font-size:12px;color:#888;">Última actualización: septiembre de 2026</p>`;
 
 function abrirModal(tipo) {
   document.getElementById('modal-contenido').innerHTML = tipo==='aviso'?textoAviso:tipo==='privacidad'?textoPrivacidad:textoCookies;
+  // La CSP bloquea el onclick inline: el botón se engancha al pintar el modal.
+  var resetCookies = document.querySelector('#modal-contenido [data-cookie-reset]');
+  if (resetCookies) resetCookies.addEventListener('click', function () {
+    localStorage.removeItem('bl_cookie_consent');
+    location.reload();
+  });
   document.getElementById('modal-legal').style.display = 'block';
   document.body.style.overflow = 'hidden';
 }
