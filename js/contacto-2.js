@@ -1,8 +1,4 @@
 
-document.querySelectorAll('.site-nav a').forEach(function(a){
-  a.addEventListener('click', function(){ document.body.classList.remove('nav-open'); });
-});
-
 // Los botones "Únete como colaborador →" (artículos) y "QUIERO SER
 // COLABORADOR→" (colaboradores.html) traen a esta página con
 // ?tipo=colaboradores para preseleccionar el motivo, en vez de depender
