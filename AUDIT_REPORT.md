@@ -101,7 +101,7 @@ Efecto colateral que desaparece: ~48-100 violaciones de CSP por carga de catálo
 
 Verificado en local con Chrome real y **la CSP de `vercel.json` aplicada a todas las respuestas**: barra con las 8 necesidades, filtro y "Ver todo el catálogo" funcionando; 48 tarjetas sin `onerror`, el evento `error` sustituye la imagen por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP**; deep-link del detalle intacto. Desplegado en el PR #140.
 
-**Verificado en producción** (10/12/2026, tras el deploy de #140): `/api/os-necesidades` y `…/recomendaciones?necesidad=…` responden **200 JSON** (las 8 necesidades; recomendaciones vacías en OS); la barra aparece, el filtro funciona y "Ver todo el catálogo" vuelve a las 48 tarjetas; el `error` de una imagen la sustituye por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP y 0 errores de JS** en el catálogo. El service worker queda en `v33`.
+**Verificado en producción** (10/12/2026, tras el deploy de #140): `/api/os-necesidades` y `…/recomendaciones?necesidad=…` responden **200 JSON** (las 8 necesidades; recomendaciones vacías en OS); la barra aparece, el filtro funciona y "Ver todo el catálogo" vuelve a las 48 tarjetas; el `error` de una imagen la sustituye por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP y 0 errores de JS** en el catálogo de escritorio (en móvil, ver [#15](#5-mantenimiento--deuda-conocida)). El service worker queda en `v33`.
 
 ---
 
@@ -129,12 +129,12 @@ Los cambios se desplegaron vía PR #136.
 
 | # | Verificación | Resultado |
 |---|--------------|-----------|
-| 5 | Presupuesto de punta a punta | ✅ `POST /api/contact` → **200** con `numero: SOL-24D7EB` en 3,7 s; pantalla "Todo listo" + "Enviado", formulario oculto, sin recargar. Lead creado en Bendito OS (el número lo devuelve OS al insertar). Quedó **una solicitud real** marcada `PRUEBA AUTOMATICA - ignorar (auditoria web)` con `contacto@benditolab.com`. |
-| 6 | Grid del catálogo con datos reales | ✅ 48 artículos en `/api/catalogo` → 48 tarjetas, 48 enlaces únicos a `/producto/…`, 48/48 imágenes cargadas. Clic → ficha correcta (título + imagen). Deep-link `?articulo=<id>` → modal con el artículo; ✕ lo cierra y limpia el parámetro. |
-| 7 | Móvil real (< 900 px) | ✅ A 390×844 y 899×844 (UA de iPhone, touch): hamburguesa visible, menú a pantalla completa con 7 enlaces, cierra al volver a tocar y al tocar un enlace. Modales de detalle, presupuesto y legal caben sin desborde horizontal; el botón ENVIAR queda dentro del ancho. A 901 px vuelve el menú de escritorio. |
-| 8 | Aviso de "versión nueva" del SW | ✅ Simulado con dos publicaciones en servidor local (v32 → v33 → v34, mismo `sw.js` y `js/sw-updater.js`): aparece el banner, "Ahora no" lo cierra y "Recargar" recarga dejando solo cachés `v34`. Sin cambio de versión no aparece. |
+| 5 | Presupuesto de punta a punta | ✅ Dos envíos reales: el 10/12 a las 21:26 (`SOL-24D7EB`, email `contacto@benditolab.com`) y el definitivo tras el deploy de la v33 (`SOL-8A6571`, 2,5 s, `200 {ok:true}`) a un buzón temporal. En ambos: pantalla "Todo listo" con la referencia y la insignia "Enviado", formulario oculto, sin recargar. El **email de confirmación llegó** a ese buzón con la referencia en el asunto. Quedan **dos solicitudes de prueba** en Bendito OS (`PRUEBA…`), borrables desde el panel. |
+| 6 | Grid del catálogo con datos reales | ✅ `/api/catalogo` → 48 artículos → 48 tarjetas, 48 enlaces únicos a `/producto/…`, 48/48 imágenes cargadas y 0 `onerror` inline. Clic → ficha con el artículo correcto; deep-link `?articulo=<id>` → modal con título e imagen, ✕ lo cierra y limpia el parámetro. La barra "¿Qué necesitas?" pinta las **8** necesidades (proxy `/api/os-necesidades` → 200); "Ver todo el catálogo" vuelve a las 48. El fallback "Sin imagen" se dispara por JS en tarjetas y ficha, y el reset de cookies borra el consentimiento y devuelve el aviso. |
+| 7 | Móvil real (< 900 px) | ✅ 390×844 y 899×844 (UA de iPhone, touch): hamburguesa visible, menú a pantalla completa con 7 enlaces y apertura/cierre correctos; los modales de detalle y presupuesto caben sin desborde horizontal (el botón ENVIAR queda dentro del ancho) y el ✕ los cierra. Sin desborde horizontal de página en ninguno de los dos anchos. |
+| 8 | Aviso de "versión nueva" del SW | ✅ Verificado en producción: un perfil con la **v32** controlando la portada recibió el deploy de la **v33**; al recargar apareció el banner ("✨ Bendito Lab actualizado · Recargar / Ahora no") y "Recargar" dejó solo las cachés `bendito-html-v33` y `bendito-assets-v33`, sin volver a mostrarlo. Con el mismo `sw.js` no aparece (comprobado antes del deploy: banner `false`). |
 
-Nota del punto 5: la fila "Estimación" no salió porque `/api/contact` no devolvió `estimacion` (la solicitud no llevaba técnica); es el comportamiento previsto (se oculta en vez de enseñar un precio incompleto). La entrega efectiva de email/Telegram no se puede comprobar desde la sesión: el 200 garantiza que Resend aceptó el envío; Telegram no bloquea la respuesta.
+Nota del punto 5: la fila "Estimación" no salió porque la solicitud no llevaba técnica en el formulario (se oculta antes que enseñar un precio incompleto). El aviso interno a `contacto@benditolab.com` y el mensaje de Telegram no se pueden comprobar desde aquí (el 200 no los garantiza: sus fallos solo quedan en logs); la confirmación al visitante sí se comprobó.
 
 ---
 
@@ -158,6 +158,8 @@ Los identificadores (`#9` … `#14`) son **estables**: se citan en conversacione
 | 12 | `AUDIT_REPORT.md` | Este documento. Mantenerlo al día cuando se toque el frontend. Es la única copia que vale: las de `apps/` y `repos/` pueden estar desfasadas. |
 | 13 | Copia local `apps/bendito-lab-canva-main/…` | Ya no es la fuente de verdad y puede divergir del remoto (de hecho `api/producto.js` local tiene un comentario distinto al de #135). Para el próximo cambio, trabajar en `_deploy/repo` (clon sincronizado con `main`) o volver a clonar. |
 | 14 | `backup-canva-antes-limpieza-20261210-1942.zip` (2,35 MB) | Redundante: sus 170 entradas son el árbol del repo y ya está todo en git. Se conserva por decisión del 10/12/2026; borrar cuando se quiera. |
+| 15 | `img-src` de la CSP | Una carga del catálogo a 390 px (10/12/2026) registró 5 violaciones de `img-src` por los *beacons* de imagen de Google Tag Manager (`googletagmanager.com/a?id=…`); en una segunda pasada no se reprodujeron. Si se quiere silenciar: añadir `https://www.googletagmanager.com` a `img-src` en `vercel.json` (GA4 usa `connect-src`, no se ve afectado). |
+| 16 | Necesidades sin recomendaciones | Las 8 necesidades devuelven `articulos: []` en Bendito OS, así que el menú "¿Qué necesitas?" siempre acaba en el mensaje de vacío. Es contenido: curar `catalogo_necesidad_articulos` en OS o no pintar el menú cuando no haya resultados (decisión de producto). |
 
 ---
 
@@ -172,5 +174,5 @@ Los identificadores (`#9` … `#14`) son **estables**: se citan en conversacione
 
 - El grid del catálogo **sí** se ejercitó con los 48 artículos reales en producción (3.2), deep-link incluido.
 - La web **sí** está verificada en producción (3.1 y 3.2).
-- Sigue sin verificarse desde aquí: la entrega real del email y del aviso de Telegram del punto 5 (hace falta la bandeja/canal), y el aviso de versión nueva tras un deploy real (probado en local con el mismo código).
+- Ya verificado: la entrega del email de confirmación al visitante (buzón temporal) y el aviso de versión nueva tras un deploy real (3.2). Sigue sin verificarse desde aquí el aviso interno a `contacto@benditolab.com` y el mensaje de Telegram del punto 5.
 - Las **recomendaciones** por necesidad están vacías en Bendito OS (`articulos: []` en las 8 necesidades), así que al filtrar sale el mensaje "Todavía no tenemos artículos destacados…". Es contenido, no código: hasta que se curen en OS, el menú sirve para navegar pero no filtra.
