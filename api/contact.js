@@ -15,6 +15,10 @@
 //   ver "Vercel" en CLAUDE.md.
 // - Todos los leads (contacto, colaborador, cotizacion) avisan además por
 //   Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID).
+// - "cotizacion" (el "Pedir presupuesto" de cada artículo del catálogo) no
+//   manda email a contacto@: crea la solicitud en Bendito OS, avisa por
+//   Telegram y ahora también por email a contacto@benditolab.com
+//   (enviarCotizacionAvisoEmail) para que no dependa solo del chat.
 // Público (sin auth): lo llaman formularios de visitantes, no el admin.
 const { dentroDelLimite, ipDesdeRequest } = require('../lib/rate-limit');
 const { supabaseServiceClient } = require('../lib/common');
@@ -215,6 +219,48 @@ async function enviarCotizacionConfirmacion(data, numero) {
   }
 }
 
+// Aviso interno al negocio: además de quedar en Bendito OS y de saltar por
+// Telegram, cada solicitud de presupuesto de la web llega por email a
+// contacto@benditolab.com. Hasta ahora el formulario de presupuesto de cada
+// artículo solo avisaba por Telegram: si el bot estaba caído o nadie miraba
+// el chat, la solicitud pasaba desapercibida. Se manda con reply_to del
+// cliente para poder contestarle directamente desde el email.
+const EMAIL_AVISOS = 'contacto@benditolab.com';
+
+async function enviarCotizacionAvisoEmail(data, numero) {
+  if (!RESEND_API_KEY) throw new Error('RESEND_API_KEY no configurada en el servidor');
+
+  const filas = [
+    ['Referencia', numero],
+    ['Nombre', data.nombre],
+    ['Email', data.email],
+    ['Teléfono', data.telefono],
+    ['Servicio', data.servicio],
+    ['Cantidad', data.cantidad],
+    ['Técnica', data.tecnica],
+    ['Artículo (id)', data.articulo_id],
+    ['Detalles', data.mensaje],
+    ['Newsletter', data.newsletter === true ? 'sí' : 'no'],
+  ]
+    .filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== '-')
+    .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`)
+    .join('');
+
+  const emailPayload = {
+    from: 'Bendito Lab <no-reply@benditolab.com>',
+    to: EMAIL_AVISOS,
+    subject: 'Nueva solicitud de presupuesto' + (numero ? ' (' + numero + ')' : '') +
+      (data.nombre ? ' · ' + data.nombre : '') + ' · Web',
+    html: `<h2>Nueva solicitud de presupuesto desde la web</h2>${filas}
+<p style="margin-top:20px;"><a href="https://portal.benditolab.com">Abrir Bendito OS</a></p>`,
+  };
+  if (esEmailValido(data.email)) {
+    emailPayload.reply_to = data.email;
+  }
+
+  await enviarEmailResend(emailPayload);
+}
+
 async function enviarColaboradorAOS(data) {
   const esFisico = FISICOS.includes(data.tipo);
   const notas = (esFisico ? [
@@ -403,11 +449,19 @@ module.exports = handleApiRoute(
       }
     } catch (e) {
       console.error('Error processing form:', e.message);
-      // Aunque falle el email o Bendito OS, el lead no se pierde: llega a Telegram.
+      // Aunque falle el email o Bendito OS, el lead no se pierde: llega a Telegram
+      // y, si es una solicitud de presupuesto, también al email de avisos.
       try {
         await avisarTelegram(type, data);
       } catch (e2) {
         console.error('Telegram failed:', e2.message);
+      }
+      if (type === 'cotizacion') {
+        try {
+          await enviarCotizacionAvisoEmail(data);
+        } catch (e2) {
+          console.error('Aviso por email del presupuesto falló:', e2.message);
+        }
       }
       return res.status(502).json({ ok: false, error: 'Failed to send. Email: contacto@benditolab.com' });
     }
@@ -430,6 +484,13 @@ module.exports = handleApiRoute(
 
     // Non-blocking: confirmation
     if (type === 'cotizacion') {
+      // Aviso interno (contacto@benditolab.com) antes que la confirmación al
+      // cliente: si lo segundo fallara, el equipo ya tiene la solicitud.
+      try {
+        await enviarCotizacionAvisoEmail(data, resultadoCotizacion && resultadoCotizacion.numero);
+      } catch (e) {
+        console.error('Aviso por email del presupuesto falló:', e.message);
+      }
       try {
         await enviarCotizacionConfirmacion(data, resultadoCotizacion && resultadoCotizacion.numero);
       } catch (e) {
