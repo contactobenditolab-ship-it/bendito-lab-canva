@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * Incrementa automáticamente la versión del Service Worker
+ * Incrementa la versión del service worker.
  * Uso: node scripts/bump-sw-version.js
- * 
- * Lee sw.js, extrae la versión (v28 -> 28), la incrementa (v29),
- * y actualiza ambas líneas CACHE_NAME y STATIC_CACHE.
+ *
+ * sw.js deriva los nombres de caché de `const VERSION = 'vNN'`, así que basta
+ * con subir esa constante: al activarse, el SW borra todas las cachés de
+ * versiones anteriores.
+ *
+ * (Antes buscaba `bendito-lab-vNN` / `bendito-static-vNN`; esa nomenclatura
+ * desapareció en la revisión v32 — de ahí que ahora solo se toque VERSION.)
  */
 
 const fs = require('fs');
@@ -15,31 +19,23 @@ const swPath = path.join(__dirname, '../sw.js');
 
 try {
   const content = fs.readFileSync(swPath, 'utf-8');
-  
-  // Extraer versión actual: "bendito-lab-v28" -> 28
-  const match = content.match(/bendito-lab-v(\d+)/);
+
+  const match = content.match(/const VERSION = 'v(\d+)'/);
   if (!match) {
-    console.error('❌ No se encontró versión en sw.js');
+    console.error('❌ No se encontró `const VERSION = \'vNN\'` en sw.js');
     process.exit(1);
   }
-  
+
   const currentVersion = parseInt(match[1], 10);
   const newVersion = currentVersion + 1;
-  
-  // Reemplazar ambas líneas (CACHE_NAME y STATIC_CACHE)
-  const updated = content
-    .replace(
-      new RegExp(`bendito-lab-v${currentVersion}`, 'g'),
-      `bendito-lab-v${newVersion}`
-    )
-    .replace(
-      new RegExp(`bendito-static-v${currentVersion}`, 'g'),
-      `bendito-static-v${newVersion}`
-    );
-  
+
+  const updated = content.replace(
+    /const VERSION = 'v\d+'/,
+    `const VERSION = 'v${newVersion}'`
+  );
+
   fs.writeFileSync(swPath, updated);
   console.log(`✅ SW versionado: v${currentVersion} → v${newVersion}`);
-  
 } catch (err) {
   console.error('❌ Error:', err.message);
   process.exit(1);

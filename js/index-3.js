@@ -118,7 +118,7 @@ if (btnRechazarCookies) btnRechazarCookies.addEventListener('click', rechazarCoo
 var btnAceptarCookies = document.getElementById('btn-aceptar-cookies');
 if (btnAceptarCookies) btnAceptarCookies.addEventListener('click', aceptarCookies);
 var navHamburger = document.getElementById('nav-ham');
-if (navHamburger) navHamburger.addEventListener('click', toggleNav);
+if (navHamburger && typeof toggleNav === 'function') navHamburger.addEventListener('click', toggleNav);
 document.querySelectorAll('.mob-close-link').forEach(function(el){ el.addEventListener('click', closeMob); });
 var cArrowPrev = document.getElementById('c-arrow-prev');
 if (cArrowPrev) cArrowPrev.addEventListener('click', cPrev);

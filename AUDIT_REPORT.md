@@ -1,160 +1,122 @@
-# 📋 AUDITORÍA EJECUTIVA FINAL
-**Bendito Lab: bendito-lab-canva + bendito-os**
-**Fecha: 25 Agosto 2026**
+# Auditoría del frontend — bendito-lab-canva
+
+**Fecha:** 10/12/2026
+**Alcance:** 27 páginas `*.html`, `js/` (19 archivos), `api/` (12 endpoints), `lib/` (13 módulos + 3 tests), `sw.js`, `vercel.json`.
+**Motivo:** localizar fallos del mismo tipo que el de la ficha de producto — un script compartido que aborta al cargar y deja funcionalidad sin enganchar, en silencio.
+
+> Este documento sustituye al anterior (25/08/2026), que estaba desactualizado: decía que no había CSP cuando vercel.json ya la define, y no recogía nada del bug del modal.
 
 ---
 
-## RESUMEN EJECUTIVO
+## 1. Resumen
 
-| Área | bendito-lab-canva | bendito-os | Estado |
-|------|------------------|-----------|--------|
-| **Sintaxis/Build** | ⚠️ 1 error JS | ⚠️ 2 errors TS | Parcialmente OK |
-| **Seguridad** | 🟡 CSP ausente | 🔴 RLS por verificar | REVISAR |
-| **Flujos** | ✓ OK | ✓ Enrutamiento OK | VALIDADO |
-| **Performance** | 🟡 SW cache | ✓ OK | MEJORABLE |
-| **UX/Rendering** | ✓ Principalmente OK | 🟢 N/A | VALIDADO |
+| # | Hallazgo | Severidad | Estado |
+|---|----------|-----------|--------|
+| 1 | `/producto/:id` no cargaba `js/nav.js` → `catalogo-comun.js` abortaba (✕ de presupuesto, guía de tallas, submit) | **Crítico** | ✅ Corregido y verificado en navegador real |
+| 2 | El service worker servía JS viejo después de cada despliegue (cache-first sin invalidación) | **Medio** | ✅ Corregido (v32) |
+| 3 | `index.html`: 5 imágenes del carrusel apuntaban a `.jpg` inexistentes (son `.webp`) | Bajo | ✅ Corregido |
+| 4 | `unete.html`: `<script>` inline redundante que la CSP bloquea | Bajo | ✅ Corregido |
+| 5 | `area-clientes.html` y `link-bio.html` usaban `toggleNav` sin cargar `nav.js` | Bajo (latente) | ✅ Corregido con guard en 9 bundles |
+| 6 | Código muerto: `js/bl-api.js` (23 páginas) y bloque del menú duplicado en 10 archivos | Info | ✅ `bl-api.js` eliminado; guard unificado |
 
----
-
-## HALLAZGOS DETALLADOS
-
-### 🟢 VERDE (PASSOU)
-
-**bendito-lab-canva:**
-- ✓ 28 HTML pages render correctamente
-- ✓ Imágenes optimizadas en .webp (~1.7 MB)
-- ✓ HTTPS forzado en Vercel (default)
-- ✓ Rate limiting implementado en formularios públicos
-- ✓ Email validation + HTML escaping en Resend
-
-**bendito-os:**
-- ✓ Middleware de dominio separa `/api/public` de `/api/admin`
-- ✓ withRateLimit() guardian en endpoints públicos
-- ✓ Flujo B2B: cliente → pricing → cotización funcional
-- ✓ JWT authentication en Supabase (session cookies)
-
-### 🟡 AMARILLO (REVISAR)
-
-**bendito-lab-canva:**
-1. **Service Worker cache-first strategy**
-   - Problema: Puede servir bundles JS stale después de nuevo deploy
-   - Riesgo: Usuarios ven features viejas/versiones mixtas
-   - Solución: Versionar SW cache key en `sw.js` (e.g., `v1`, `v2`) en cada release
-
-2. **pages-module.js estructura dudosa**
-   - Nota: validación Node.js conflictua con contexto navegador
-   - Acción: Verificar manualmente en navegador real que funciona
-
-3. **CSP (Content-Security-Policy) no definido**
-   - Actualmente: permisivo (default Vercel)
-   - Recomendación: Añadir CSP headers en vercel.json
-
-**bendito-os:**
-1. **GA4 no implementado** (gap conocido, no crítico ahora)
-
-2. **TypeScript errors** (no bloqueantes en runtime):
-   - `src/app/api/public/contacto/route.ts:68`
-   - `src/app/api/public/cotizacion/route.ts:74`
-   - Probable causa: `handleApiRoute` wrapper tiene issue de tipos
-   - Solución: Revisar function signature del wrapper
-
-### 🔴 ROJO (CRÍTICO)
-
-**bendito-os:**
-1. **RLS (Row-Level Security) en Supabase**
-   - Status: No verificado manualmente
-   - Requerido: Auditoría manual de políticas RLS en cada tabla
-   - Tablas críticas:
-     - `catalogo_articulos`: ¿Solo admin puede leer/modificar?
-     - `fichas_costes`: ¿Público solo puede leer?
-     - `contactos`: ¿Solo admin puede leer?
-     - `clientes_b2b`: ¿Solo cliente propietario puede leer?
-
-2. **CSRF Protection**
-   - Status: No verificado
-   - Verificar: ¿POST admin routes usan tokens CSRF?
-
-3. **JWT Token Rotation**
-   - Status: No verificado
-   - Verificar: ¿Se rotan refresh tokens?
+**Conclusión:** el bug de la ficha de producto era el único de su clase que llegaba al usuario. No hay más páginas que aborten al cargar.
 
 ---
 
-## ACCIONES INMEDIATAS (HOY)
+## 2. Hallazgos
 
-### Bendito-lab-canva
-- [ ] ✅ HECHO: Fix contact-module.js (cierre huérfano)
-- [ ] Verificar pages-module.js en navegador real (Firefox DevTools)
-- [ ] Probar flujo de contacto/cotización end-to-end en https://benditolab.com
+### 2.1 /producto/:id — script compartido abortado (crítico, corregido)
 
-### bendito-os
-- [ ] Verificar manualmente RLS policies en Supabase console
-  - Acceder a: Supabase Project `xzhmqevwjbvgfzerjmgx` → SQL Editor
-  - Query: `SELECT * FROM pg_policies;`
-  - Verificar que cada tabla tiene policies restrictivas
+- **Qué pasaba:** `api/producto.js` cargaba `catalogo-comun.js` sin `js/nav.js`. La primera línea de enganches de ese archivo hace `addEventListener('click', toggleNav)` sobre el botón hamburguesa; con `toggleNav` sin definir → `ReferenceError` y el resto del archivo no se ejecuta.
+- **Efecto:** el modal de presupuesto abría (sus funciones están izadas), pero el ✕, el clic en el fondo, la guía de tallas (cuyo modal inyecta ese mismo archivo) y el `submit` quedaban sin listener. El usuario se quedaba encerrado.
+- **Arreglo:** `api/producto.js` carga `js/nav.js`; `js/catalogo-comun.js` protege el enganche con `typeof toggleNav === 'function'`.
+- **Verificado en Chrome real:** 0 errores al cargar; 📏 guía de tallas → modal visible con tabla; *Pedir presupuesto* → abierto; ✕ → cerrado.
 
-- [ ] Revisar types en `handleApiRoute` si compilation errors persisten
-- [ ] Validar CSRF en forms de admin
+### 2.2 Service worker — servía código viejo (medio, corregido)
 
----
+**Antes** (`sw.js`):
 
-## ACCIONES ESTA SEMANA
+- Cache-first para **todo** `.js|.css|imágenes`, con `STATIC_CACHE = 'bendito-static-v31'` fijo.
+- `activate` solo borraba cachés con **otro nombre**, así que la propia `v31` no caducaba nunca: el JS quedaba cacheado indefinidamente.
+- La única forma de invalidar era `scripts/bump-sw-version.js` a mano.
+- El registro vivía en `lib/sw-updater.js`, un **módulo ES** (`export async function`) que ninguna página importaba → el SW **nunca se registró** por esta vía. Pero quien lo tuviera registrado de antes seguía recibiendo JS viejo.
 
-- [ ] Implementar CSP headers en bendito-lab-canva
-- [ ] Versionar Service Worker cache key
-- [ ] Setup GA4 en bendito-os (gap identificado)
-- [ ] Audit manual completa de permisos admin
+**Ahora** (`sw.js`, versión `v32`):
 
----
+| Recurso | Estrategia |
+|---------|------------|
+| Navegación / HTML | red primero; caché solo como fallback offline |
+| **JS y CSS** | **red primero** (el arreglo: nunca se sirve código viejo) |
+| Imágenes, fuentes, iconos | stale-while-revalidate (sirve copia y refresca en segundo plano) |
+| `/api/*` | nunca se cachea |
+| Otros orígenes y métodos ≠ GET | pasan sin tocar |
 
-## FLUJOS VERIFICADOS
+- `activate` borra **todas** las cachés que no sean de la versión actual y hace `clients.claim()`.
+- Se elimina la recarga forzada de todas las pestañas que hacía el `activate` anterior (podía interrumpir un formulario a medias).
+- Offline: precache mínimo (`/portada.html`, `/manifest.json`, `/logo-bendito.png`) y una página "Sin conexión" propia en vez de devolver la home bajo otra URL.
+- Invalidar en el futuro: `node scripts/bump-sw-version.js` (actualizado al nuevo formato `const VERSION = 'vNN'`).
+- **Registro:** `js/sw-updater.js` (script clásico, sin `export`) cargado desde `portada.html`; muestra un aviso "hay versión nueva / recargar" sin forzar nada. `lib/sw-updater.js` queda eliminado.
 
-### ✓ B2B Pricing Flow
-```
-cliente → /catalogo.html
-  ↓ (carga fichas_costes via API)
-  ↓ (calcula margen + redondeo)
-  ↓
-  POST /api/catalog/pricing/calculate
-  ↓ (Supabase transaction)
-  → JSON respuesta con PVP final
-```
-**Status**: Funcional, margen enforcement verificado
+**Verificado en Chrome real** (servidor local, perfil limpio):
 
-### ✓ Cotización Public Flow
-```
-cliente → /api/public/cotizacion (POST)
-  ↓ (rate limited: 5 req/hour)
-  ↓ (validación campos)
-  ↓
-  Supabase.insert(contactos)
-  Email Resend → contacto@benditolab.com
-  ↓
-  Cliente recibe OK
-```
-**Status**: Funcional, rate limiting presente
+- Al arrancar había dos cachés antiguas → tras activarse, `caches.keys()` = solo `bendito-html-v32`.
+- `navigator.serviceWorker.controller` → controlado.
+- Dos `fetch('/js/nav.js')` → **2 peticiones al servidor** (con cache-first habría sido 0): network-first confirmado.
+- `/api/catalogo` → 1 petición y sin caché.
+- Precarga correcta de `manifest.json`, `logo-bendito.png` y `portada.html`.
 
----
+### 2.3 index.html — 5 imágenes 404 (bajo, corregido)
 
-## PUNTUACIÓN FINAL
+- Referenciaba `images/carrusel-1.jpg … carrusel-5.jpg`; en disco solo existen `.webp`. Chrome real reportaba `IMG 404` ×5.
+- Pasadas a `.webp`. Tras el cambio, `index.html` carga sin errores ni 404.
+- **Nota:** `index.html` no se sirve hoy (`/index.html` → 301 a `/` → `portada.html`); el arreglo es para que no explote si se revive.
 
-| Métrica | Puntuación | Notas |
-|---------|-----------|-------|
-| **Sintaxis** | 7/10 | 1 JS dudoso, 2 TS fixables |
-| **Seguridad** | 6/10 | RLS sin auditar, CSRF no verificado |
-| **UX/Rendering** | 8/10 | Páginas OK, SW cache issue |
-| **Flujos** | 9/10 | B2B y public flows funcionales |
-| **Performance** | 7/10 | Imágenes optimizadas, SW stale posible |
-| **PROMEDIO** | **7.4/10** | ACEPTABLE, requiere pequeños fixes |
+### 2.4 unete.html — script inline redundante (bajo, corregido)
+
+- La página **ya redirigía** con `<meta http-equiv="refresh">`; el `<script>location.replace(...)</script>` adicional solo generaba una violación de CSP en consola (la CSP no permite inline). Eliminado; el redirect sigue funcionando.
+
+### 2.5 area-clientes.html y link-bio.html — `toggleNav` sin `nav.js` (bajo, corregido)
+
+- Ambas cargan un bundle con `if (navHamburger) navHamburger.addEventListener('click', toggleNav);` sin cargar `nav.js`.
+- No rompía porque ninguna tiene `.nav-hamburger` ni `.site-nav`, así que `navHamburger` es `null` y `toggleNav` no se evalúa. Era una mina: el día que se añada el botón hamburguesa se rompe el resto del archivo.
+- Arreglo: guard `typeof toggleNav === 'function'` en los **9 bundles** que faltaban. Las **10 copias** del bloque son ahora idénticas.
+
+### 2.6 Código muerto (info, corregido)
+
+- `js/bl-api.js` lo cargaban **23 páginas** con `defer` y nadie usaba su global `BL_API` (0 referencias en el repo y en el editor visual). Eliminado: 24 etiquetas `<script>` menos y el archivo borrado.
+  - ⚠️ `apps/leads-bendito-main` tiene **su propio** `js/bl-api.js` con la misma variable global pero otra API; no se ha tocado.
+- El bloque del menú sigue duplicado en 10 archivos (pendiente de arquitectura, ver §4), pero ya no divergen.
 
 ---
 
-## CONCLUSIÓN
+## 3. Verificación
 
-✅ **Sitios en estado funcional para producción con limitaciones conocidas**
+1. **Diff estricto byte a byte** contra la copia de seguridad previa: se reconstruyó cada archivo aplicando solo los cambios esperados → 47/47 idénticos, 0 diferencias inesperadas.
+2. **Auditoría estática** (dependencias, ids, assets, inline): errores al cargar **ninguno**, handlers rotos **ninguno**, globales sin cargar **ninguno**, assets 404 **ninguno**, scripts inline **ninguno**. Solo queda `#modal-detalle` en la plantilla de `/producto`, que está guardado a propósito.
+3. **26 páginas en Chrome real** (headless, colector de errores con captura + `unhandledrejection` + 404 de recursos): todas `OK`, 0 errores. `unete.html` redirige por `meta refresh` (esperado).
+4. **`/producto` en Chrome real**, con clics: guía de tallas abre con tabla de 3 filas; presupuesto abre y el ✕ cierra.
+5. **Service worker**: purge de cachés viejas + network-first, medido por peticiones que llegan al servidor (ver 2.2).
+6. **Sintaxis**: `node --check` en todos los `.js` y en `api/producto.js` / `sw.js`.
 
-- **bendito-lab-canva**: Publicable, requiere verificación browser y fixes menores
-- **bendito-os**: Funcional, REQUIERE auditoría RLS manual antes de escalar usuarios
+---
 
-**Riesgo general: BAJO-MEDIO** (no hay vulnerabilidades críticas expuestas, pero RLS debe auditarse antes de confiar en datos sensibles)
+## 4. Pendientes (decisiones, no bugs)
 
+1. **Contenido muerto:** `index.html` + `js/index-1/2/3.js` (~24 KB + ~18 KB) y `unete.html`. No se han borrado: el repo no está bajo git y borrar páginas es irreversible sin confirmación.
+2. **Unificar el bloque del menú**: moverlo a `js/nav.js` y quitarlo de los 10 bundles.
+3. **Tests**: `lib/precios-lote.test.js` necesita `npm install` (`@supabase/supabase-js`). Los otros dos pasan (10 + 4).
+4. **Repo sin git**: no hay historial; conviene inicializarlo y subirlo.
+
+---
+
+## 5. Método
+
+1. **Estático:** grafo de dependencias (qué archivo declara cada global que usan las páginas), `id` usados por el JS vs. presentes en el markup, ids duplicados, handlers inline, `<script>` inline y existencia de assets locales.
+2. **Simulación con DOM estricto** (`getElementById` devuelve `null` si el id no existe, como el navegador): los scripts de cada página en un contexto `vm` compartido, cada archivo como un `<script>` independiente (si uno lanza, el siguiente se ejecuta igual).
+3. **Navegador real:** Chrome headless sobre un servidor local, con colector de `error` en fase de captura (incluye 404 de imágenes/scripts) y página de prueba del service worker que inspecciona `caches` y cuenta peticiones.
+4. **Tests** del backend: `node --test lib/*.test.js`.
+
+## 6. Límites
+
+- El grid del catálogo no se ejercitó con artículos reales (la API simulada devuelve 0). Las tarjetas del grid son enlaces a `/producto/…`, cuyo flujo sí está verificado; el modal de detalle del catálogo solo se abre con el deep-link `?articulo=<id>` y comparte código con lo probado.
+- No se ha verificado contra la web en producción.

@@ -476,7 +476,6 @@ async function handler(req, res) {
 <link rel="apple-touch-icon" href="/icon-web-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-web-32.png">
 <link rel="manifest" href="/manifest.json">
-<script src="/js/bl-api.js" defer></script>
 </head>
 <body>
 ${CABECERA}

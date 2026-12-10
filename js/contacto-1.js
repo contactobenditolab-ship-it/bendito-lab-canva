@@ -1,5 +1,4 @@
 
-
 var textoAviso = `<h2 style="color:#17233F;margin-top:0">Aviso legal</h2>
 <p>En cumplimiento del artículo 10 de la Ley 34/2002, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), te informamos de quién está detrás de esta web.</p>
 <ul>
@@ -117,8 +116,6 @@ var btnRechazarCookies = document.getElementById('btn-rechazar-cookies');
 if (btnRechazarCookies) btnRechazarCookies.addEventListener('click', rechazarCookies);
 var btnAceptarCookies = document.getElementById('btn-aceptar-cookies');
 if (btnAceptarCookies) btnAceptarCookies.addEventListener('click', aceptarCookies);
-var navHamburger = document.querySelector('.nav-hamburger');
-if (navHamburger) navHamburger.addEventListener('click', toggleNav);
 
 function aceptarCookies() {
   localStorage.setItem('bl_cookie_consent','accepted');
