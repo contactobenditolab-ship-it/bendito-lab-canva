@@ -99,7 +99,9 @@ Salieron al verificar el catálogo con datos reales en producción (ver 3.2). Lo
 
 Efecto colateral que desaparece: ~48-100 violaciones de CSP por carga de catálogo/ficha que tapaban errores reales en consola.
 
-Verificado en local con Chrome real y **la CSP de `vercel.json` aplicada a todas las respuestas**: barra con las 8 necesidades, filtro y "Ver todo el catálogo" funcionando; 48 tarjetas sin `onerror`, el evento `error` sustituye la imagen por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP**; deep-link del detalle intacto. Desplegado en el PR #139.
+Verificado en local con Chrome real y **la CSP de `vercel.json` aplicada a todas las respuestas**: barra con las 8 necesidades, filtro y "Ver todo el catálogo" funcionando; 48 tarjetas sin `onerror`, el evento `error` sustituye la imagen por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP**; deep-link del detalle intacto. Desplegado en el PR #140.
+
+**Verificado en producción** (10/12/2026, tras el deploy de #140): `/api/os-necesidades` y `…/recomendaciones?necesidad=…` responden **200 JSON** (las 8 necesidades; recomendaciones vacías en OS); la barra aparece, el filtro funciona y "Ver todo el catálogo" vuelve a las 48 tarjetas; el `error` de una imagen la sustituye por "Sin imagen"; el botón de cookies borra el consentimiento y devuelve el aviso; **0 violaciones de CSP y 0 errores de JS** en el catálogo. El service worker queda en `v33`.
 
 ---
 
