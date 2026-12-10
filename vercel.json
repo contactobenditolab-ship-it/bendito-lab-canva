@@ -136,6 +136,14 @@
       "dest": "/newsletter-como-trabajamos.html"
     },
     {
+      "src": "/api/os-necesidades",
+      "dest": "https://app.benditolab.com/api/public/necesidades"
+    },
+    {
+      "src": "/api/os-necesidades/(.*)",
+      "dest": "https://app.benditolab.com/api/public/necesidades/$1"
+    },
+    {
       "src": "/formulario/([A-Za-z0-9]+)",
       "dest": "https://app.benditolab.com/compartible/formulario/$1"
     },
