@@ -486,6 +486,16 @@ ${CABECERA}
 </section>
 ${PIE}
 <script type="application/json" id="datos-articulo">${jsonParaScript(a)}</script>
+<!-- nav.js define toggleNav, que js/catalogo-comun.js engancha al menú
+     hamburguesa (igual que en el resto de páginas). Esta ficha no lo cargaba:
+     al no existir toggleNav, esa línea de catalogo-comun.js lanzaba un
+     ReferenceError que abortaba TODO el resto del archivo compartido —incluido
+     el listener de "submit" del formulario de presupuesto—, así que pulsar
+     ENVIAR SOLICITUD hacía un submit nativo del formulario: el navegador
+     recargaba la ficha con los campos en la URL ("se quita la página"), no
+     aparecía la pantalla de "Todo listo" y no se enviaba nada a /api/contact
+     (ni lead en Bendito OS, ni email de confirmación, ni aviso por Telegram). -->
+<script src="/js/nav.js"></script>
 <script src="/js/catalogo-1.js"></script>
 <script src="/js/catalogo-comun.js"></script>
 <script src="/js/catalogo-producto.js"></script>
