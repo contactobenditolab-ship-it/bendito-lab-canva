@@ -9,7 +9,14 @@ document.querySelectorAll('.site-nav a').forEach(function(a){
   a.addEventListener('click', function(){ document.body.classList.remove('nav-open'); });
 });
 var navHamburger = document.querySelector('.nav-hamburger');
-if (navHamburger) navHamburger.addEventListener('click', toggleNav);
+// toggleNav vive en js/nav.js. La comprobación va con typeof y no solo con el
+// `if (navHamburger)`: si una página no cargara nav.js, nombrar la función sin
+// definir lanzaba un ReferenceError aquí que abortaba TODO lo que viene debajo
+// en este archivo —incluido el listener de "submit" del formulario de
+// presupuesto, que entonces hacía un submit nativo y recargaba la página con
+// los datos en la URL—. Así, como mucho, el menú hamburguesa no responde y el
+// resto del catálogo (modal de presupuesto incluido) sigue funcionando.
+if (navHamburger && typeof toggleNav === 'function') navHamburger.addEventListener('click', toggleNav);
 
 /** "Camiseta Esencial Roly" -> "camiseta-esencial-roly" (misma lógica que lib/articulo-publico.js) */
 function slugificarCliente(texto) {
