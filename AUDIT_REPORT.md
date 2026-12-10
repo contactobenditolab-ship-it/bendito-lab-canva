@@ -114,19 +114,34 @@ Los cambios se desplegaron vía PR #136.
 ## 4. Pendientes (decisiones, no bugs)
 
 1. **Contenido muerto:** `index.html` + `js/index-1/2/3.js` (~24 KB + ~18 KB) y `unete.html`. Se dejan a propósito: `index.html` está pendiente de revisión por si se quiere recuperar como portada.
-2. **Tests**: `lib/precios-lote.test.js` necesita `npm install` (`@supabase/supabase-js`). Los otros dos pasan (10 + 4).
+2. **Tests**: `lib/precios-lote.test.js` necesita `npm install` (`@supabase/supabase-js`). Los otros dos pasan (10 + 4). Detalle en [#9](#5-mantenimiento--deuda-conocida).
 3. **Duplicación restante**: `index.html` es el único que mantiene su propio `toggleNav`; si se reviviera, conviene migrarlo a `js/nav.js`.
 
 ---
 
-## 5. Método
+## 5. Mantenimiento / deuda conocida
+
+Los identificadores (`#9` … `#14`) son **estables**: se citan en conversaciones, issues y PRs, así que no se renumeran al añadir o cerrar filas. Lo que no esté en esta tabla no es deuda: es trabajo con dueño.
+
+| # | Tema | Nota |
+|---|------|------|
+| 9 | `lib/precios-lote.test.js` | No se puede ejecutar sin `npm install` (`@supabase/supabase-js`): el repo no versiona `node_modules` y el test importa `api/catalogo`. Los otros dos tests pasan (10 + 4). Verificado el 10/12/2026. |
+| 10 | `sw.js` → `VERSION` | Con la estrategia red-primero (v32) ya no hace falta invalidar caché a mano. Si algún día hay que forzarlo: `node scripts/bump-sw-version.js` (adaptado al formato `const VERSION = 'vNN'`). |
+| 11 | `scripts/analyze-bundle.js` | Umbrales recalibrados el 10/12/2026: hablaban de bundles de 800 KB / 1 MB cuando el mayor real es `catalogo-comun.js` (~51 KB), así que nunca se disparaban. |
+| 12 | `AUDIT_REPORT.md` | Este documento. Mantenerlo al día cuando se toque el frontend. Es la única copia que vale: las de `apps/` y `repos/` pueden estar desfasadas. |
+| 13 | Copia local `apps/bendito-lab-canva-main/…` | Ya no es la fuente de verdad y puede divergir del remoto (de hecho `api/producto.js` local tiene un comentario distinto al de #135). Para el próximo cambio, trabajar en `_deploy/repo` (clon sincronizado con `main`) o volver a clonar. |
+| 14 | `backup-canva-antes-limpieza-20261210-1942.zip` (2,35 MB) | Redundante: sus 170 entradas son el árbol del repo y ya está todo en git. Se conserva por decisión del 10/12/2026; borrar cuando se quiera. |
+
+---
+
+## 6. Método
 
 1. **Estático:** grafo de dependencias (qué archivo declara cada global que usan las páginas), `id` usados por el JS vs. presentes en el markup, ids duplicados, handlers inline, `<script>` inline y existencia de assets locales.
 2. **Simulación con DOM estricto** (`getElementById` devuelve `null` si el id no existe, como el navegador): los scripts de cada página en un contexto `vm` compartido, cada archivo como un `<script>` independiente (si uno lanza, el siguiente se ejecuta igual).
 3. **Navegador real:** Chrome headless sobre un servidor local, con colector de `error` en fase de captura (incluye 404 de imágenes/scripts) y página de prueba del service worker que inspecciona `caches` y cuenta peticiones.
 4. **Tests** del backend: `node --test lib/*.test.js`.
 
-## 6. Límites
+## 7. Límites
 
 - El grid del catálogo no se ejercitó con artículos reales (la API simulada devuelve 0). Las tarjetas del grid son enlaces a `/producto/…`, cuyo flujo sí está verificado; el modal de detalle del catálogo solo se abre con el deep-link `?articulo=<id>` y comparte código con lo probado.
 - No se ha verificado contra la web en producción.

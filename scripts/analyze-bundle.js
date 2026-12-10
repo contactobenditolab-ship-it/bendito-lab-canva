@@ -2,13 +2,33 @@
 
 /**
  * Analyze bundle sizes in bendito-lab-canva
- * Identifica archivos grandes y oportunidades de optimización
+ * Identifica archivos grandes y oportunidades de optimización.
+ *
+ * Los umbrales están calibrados con el estado real del repo (12/2026): el
+ * mayor bundle es catalogo-comun.js (~51 KB). Los valores anteriores
+ * (800 KB / 1 MB) no se alcanzaban nunca, así que el script decía siempre
+ * "todo bien" y no servía de nada. Si el repo crece, subir UMBRALES_KB con
+ * criterio, no para silenciar el aviso.
  */
 
 const fs = require("fs");
 const path = require("path");
 
 const JS_DIR = path.join(__dirname, "../js");
+
+// Umbrales en KB. Por encima de 100 KB un script clásico ya pesa en el LCP de
+// cada página que lo carga; a partir de 30 KB conviene mirar qué sobra.
+const UMBRALES_KB = {
+  critical: 100,
+  high: 60,
+  medium: 30,
+};
+
+const CONSEJOS = {
+  critical: "dividir por secciones o cargarlo bajo demanda",
+  high: "revisar si hay código muerto y cargarlo solo donde se usa",
+  medium: "comprobar que no se sirve en páginas que no lo necesitan",
+};
 
 function getFileSize(filePath) {
   try {
@@ -19,16 +39,10 @@ function getFileSize(filePath) {
   }
 }
 
-function classifyPriority(name, size) {
-  // En bytes
-  const KB = 1024;
-  const SIZE_MB = size / (KB * KB);
-
-  if (name.includes("admin") && SIZE_MB > 1) return "critical";
-  if (name.includes("catalogo-comun") && SIZE_MB > 0.8) return "high";
-  if (name.includes("bl-images") && SIZE_MB > 0.8) return "high";
-  if (SIZE_MB > 0.5) return "medium";
-  if (SIZE_MB > 0.3) return "low";
+function classifyPriority(sizeKb) {
+  if (sizeKb >= UMBRALES_KB.critical) return "critical";
+  if (sizeKb >= UMBRALES_KB.high) return "high";
+  if (sizeKb >= UMBRALES_KB.medium) return "medium";
   return "low";
 }
 
@@ -50,7 +64,7 @@ function analyze() {
     .map((f) => ({
       ...f,
       sizeKb: f.size / 1024,
-      priority: classifyPriority(f.name, f.size),
+      priority: classifyPriority(f.size / 1024),
     }))
     .sort((a, b) => b.size - a.size);
 
@@ -76,30 +90,24 @@ function analyze() {
   const totalSizeMb = totalSize / (1024 * 1024);
 
   console.log("-".repeat(70));
-  console.log(`Total: ${totalSizeMb.toFixed(2)}MB\n`);
+  console.log(`Total: ${totalSizeMb.toFixed(2)}MB`);
+  console.log(
+    `Umbrales: ≥${UMBRALES_KB.critical}KB crítico · ≥${UMBRALES_KB.high}KB alto · ≥${UMBRALES_KB.medium}KB medio\n`
+  );
 
-  // Recomendaciones
-  const criticalFiles = files.filter((f) => f.priority === "critical");
-  if (criticalFiles.length > 0) {
-    console.log("⚠️  OPTIMIZATION OPPORTUNITIES:\n");
+  // Recomendaciones: solo por lo que realmente cruza un umbral.
+  const grandes = files.filter((f) => f.priority !== "low");
 
-    if (files.some((f) => f.name.includes("admin") && f.sizeKb > 1000)) {
-      console.log("  • admin-1.js es muy grande (>1MB)");
-      console.log("    → Considerar code splitting por secciones (catalogo, presupuestos, etc)");
-      console.log("    → Usar lazy loading para componentes de administración\n");
-    }
-
-    if (files.some((f) => f.name.includes("catalogo-comun") && f.sizeKb > 800)) {
-      console.log("  • catalogo-comun.js es grande (>800KB)");
-      console.log("    → Extraer lógica de filtrado a módulo separado");
-      console.log("    → Usar dynamic imports para calculadora y busca-texto\n");
-    }
-
-    if (files.some((f) => f.name.includes("bl-images") && f.sizeKb > 800)) {
-      console.log("  • bl-images.js es grande (>800KB)");
-      console.log("    → Considerar WebP format + lazy loading de imágenes");
-      console.log("    → Usar Intersection Observer para galerías\n");
-    }
+  if (grandes.length > 0) {
+    console.log("⚠️  BUNDLES POR ENCIMA DEL UMBRAL:\n");
+    grandes.forEach((f) => {
+      console.log(`  • ${f.name} — ${f.sizeKb.toFixed(1)}KB (${f.priority})`);
+      console.log(`    → ${CONSEJOS[f.priority]}\n`);
+    });
+  } else {
+    console.log(
+      `✅ Ningún bundle supera ${UMBRALES_KB.medium}KB (el mayor: ${files[0].name}, ${files[0].sizeKb.toFixed(1)}KB)\n`
+    );
   }
 
   console.log("📈 Next steps:");
