@@ -822,23 +822,28 @@ function esArticuloEventos(articulo) {
 // Mismas 3 opciones que ArticuloEvento/COSTES_ARTICULO en calculator.ts
 // (bendito-os) — el nombre visible es solo de presentación, el value es
 // la clave real que espera calcularPrecioEvento.
-var ARTICULOS_EVENTOS = [
-  { value: 'neceser', etiqueta: 'Neceser' },
-  { value: 'tote', etiqueta: 'Tote bag' },
-  { value: 'camiseta', etiqueta: 'Camiseta' },
+var SERVICIOS_EVENTOS = [
+  { value: 'esencial', etiqueta: 'Esencial · 2 horas' },
+  { value: 'creativo', etiqueta: 'Creativo · 3 horas' },
+  { value: 'experiencia', etiqueta: 'Experiencia · 4 horas' },
+  { value: 'merch_display', etiqueta: 'Merch Bar Display' },
+  { value: 'merch_play', etiqueta: 'Merch Bar Play' },
+  { value: 'maquina_sorpresa', etiqueta: 'Máquina Sorpresa' },
+  { value: 'regalos', etiqueta: 'Regalos a la carta' },
+  { value: 'club_creativo', etiqueta: 'Club Creativo' },
 ];
 
 function renderCalculadoraEventos(articulo) {
   var cont = document.getElementById('md-calc');
   if (!cont) return;
-  var opcionesArticulo = ARTICULOS_EVENTOS.map(function(a){
+  var opcionesArticulo = SERVICIOS_EVENTOS.map(function(a){
     return '<option value="' + escapeHtml(a.value) + '">' + escapeHtml(a.etiqueta) + '</option>';
   }).join('');
   cont.innerHTML =
     '<div class="md-calc-title">Calcula tu pack orientativo</div>' +
     '<div class="md-calc-row">' +
       '<label>Número de invitados<input type="number" id="calc-invitados" min="1" value="50"></label>' +
-      '<label>Artículo a personalizar<select id="calc-articulo-evento">' + opcionesArticulo + '</select></label>' +
+      '<label>Servicio<select id="calc-articulo-evento">' + opcionesArticulo + '</select></label>' +
     '</div>' +
     '<button type="button" class="btn-calcular" id="btn-calcular">CALCULAR PRECIO→</button>' +
     '<div class="md-calc-resultado" id="calc-resultado" style="display:none;"></div>';
@@ -861,14 +866,13 @@ async function ejecutarCalculoEvento(articuloId) {
     var r = await fetch('/api/catalogo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: 'calcularPrecioEvento', articulo_id: articuloId, invitados: invitados, articulo: articuloElegido }),
+      body: JSON.stringify({ accion: 'calcularPrecioEvento', articulo_id: articuloId, invitados: invitados, servicio: articuloElegido }),
     });
     var d = await r.json();
     if (!d.ok) throw new Error(d.error || 'Error al calcular');
 
-    var etiquetaArticulo = ARTICULOS_EVENTOS.filter(function(a){ return a.value === d.articulo; }).map(function(a){ return a.etiqueta; })[0];
     resEl.innerHTML =
-      '<div class="md-calc-total">Pack ' + escapeHtml(d.pack.nombre) + ': ' + d.precio.toFixed(2) + '€ <span>(' + d.invitados + ' invitados' + (etiquetaArticulo ? ' · ' + escapeHtml(etiquetaArticulo) : '') + ')</span></div>' +
+      '<div class="md-calc-total">' + escapeHtml(d.pack.nombre) + ': desde ' + d.precio.toFixed(2) + '€ sin IVA <span>(' + d.invitados + ' invitados)</span></div>' +
       '<div class="md-calc-aviso">' + escapeHtml(d.aviso) + '</div>';
     resEl.style.display = 'block';
   } catch (e) {
