@@ -301,15 +301,33 @@ async function enviarColaboradorAOS(data) {
   }
 }
 
+const ASUNTO_POR_TIPO = {
+  eventos: 'Consulta de evento',
+  b2b: 'Consulta de empresa',
+  colaboradores: 'Quiero ser colaborador',
+};
+
+// Bendito OS exige asunto y mensaje, y solo guarda nombre, email, asunto
+// (como servicio) y mensaje: teléfono, contacto preferido y tipo se
+// perdían. El asunto va por defecto según el tipo si el visitante lo deja
+// en blanco, y esos tres datos viajan estructurados al principio del
+// mensaje para que queden en la ficha de OS sin migración.
 async function enviarContactoAOS(data) {
+  const tipo = valorUtil(data.tipo_contacto);
+  const cabecera = [
+    tipo && 'Tipo de consulta: ' + tipo,
+    valorUtil(data.telefono) && 'Teléfono: ' + valorUtil(data.telefono),
+    valorUtil(data.contacto_preferido) && 'Contacto preferido: ' + valorUtil(data.contacto_preferido),
+    'Origen: web (formulario de contacto)',
+  ].filter(Boolean).join('\n');
   const payload = {
     nombre: data.nombre,
     email: data.email,
     telefono: valorUtil(data.telefono) || undefined,
     contactoPreferido: valorUtil(data.contacto_preferido) || undefined,
-    tipoContacto: valorUtil(data.tipo_contacto) || undefined,
-    asunto: valorUtil(data.asunto) || undefined,
-    mensaje: valorUtil(data.mensaje) || undefined,
+    tipoContacto: tipo || undefined,
+    asunto: valorUtil(data.asunto) || ASUNTO_POR_TIPO[tipo] || 'Consulta desde la web',
+    mensaje: cabecera + '\n\n' + (valorUtil(data.mensaje) || 'Sin mensaje'),
     // Casilla opcional "quiero recibir novedades": OS solo guarda el
     // suscriptor si llega true (consentimiento expreso, LSSI art. 21).
     newsletter: data.newsletter === true,
@@ -324,6 +342,51 @@ async function enviarContactoAOS(data) {
     const detalle = await r.text().catch(() => '');
     throw new Error('Bendito OS respondió ' + r.status + ': ' + detalle);
   }
+}
+
+// Si Bendito OS rechaza la ficha, no puede quedar solo en log: aviso por
+// Telegram y email para que Silvia sepa que ese contacto no está en OS.
+async function avisarFalloOS(data, e) {
+  console.error('CRM sync failed:', e.message);
+  try {
+    await avisarTelegram('contacto', { ...data, aviso: '⚠️ NO entró en Bendito OS: ' + e.message });
+  } catch (e2) {
+    console.error('Telegram failed:', e2.message);
+  }
+  if (RESEND_API_KEY) {
+    try {
+      await enviarEmailResend({
+        from: 'Bendito Lab <no-reply@benditolab.com>',
+        to: EMAIL_AVISOS,
+        subject: '⚠️ Contacto web que no entró en Bendito OS: ' + (data.nombre || ''),
+        html: '<h2>Este contacto no se guardó en Bendito OS</h2>' +
+          '<p><strong>Error:</strong> ' + escapeHtml(e.message) + '</p>' +
+          '<p><strong>Nombre:</strong> ' + escapeHtml(data.nombre || '') + '</p>' +
+          '<p><strong>Email:</strong> ' + escapeHtml(data.email || '') + '</p>' +
+          '<p><strong>Teléfono:</strong> ' + escapeHtml(data.telefono || '') + '</p>' +
+          '<p><strong>Mensaje:</strong> ' + escapeHtml(data.mensaje || '') + '</p>',
+      });
+    } catch (e2) {
+      console.error('Aviso por email del fallo OS falló:', e2.message);
+    }
+  }
+}
+
+// Quien marca "quiero ser colaborador" en el formulario general también
+// crea su perfil de colaborador pendiente en OS, no solo una ficha de
+// contacto genérica. El endpoint solo exige nombre y email.
+async function enviarColaboradorDesdeContacto(data) {
+  await enviarColaboradorAOS({
+    nombre: data.nombre,
+    email: data.email,
+    telefono: valorUtil(data.telefono) || undefined,
+    tipo: 'Colaborador web',
+    observaciones: [
+      valorUtil(data.contacto_preferido) && 'Contacto preferido: ' + valorUtil(data.contacto_preferido),
+      valorUtil(data.asunto) && 'Asunto: ' + valorUtil(data.asunto),
+      valorUtil(data.mensaje),
+    ].filter(Boolean).join(' | '),
+  });
 }
 
 async function enviarCotizacionAOS(data) {
@@ -445,6 +508,16 @@ module.exports = handleApiRoute(
       } else if (type === 'cotizacion') {
         resultadoCotizacion = await enviarCotizacionAOS(data);
       } else {
+        // Primero OS y después email: si Resend falla, la ficha ya está
+        // guardada y no depende solo de Telegram.
+        try {
+          await enviarContactoAOS(data);
+          if (valorUtil(data.tipo_contacto) === 'colaboradores') {
+            await enviarColaboradorDesdeContacto(data);
+          }
+        } catch (e) {
+          await avisarFalloOS(data, e);
+        }
         await enviarContactoEmail(data);
       }
     } catch (e) {
@@ -471,15 +544,6 @@ module.exports = handleApiRoute(
       await avisarTelegram(type, data, resultadoCotizacion && resultadoCotizacion.numero);
     } catch (e) {
       console.error('Telegram failed:', e.message);
-    }
-
-    // Non-blocking: CRM sync
-    if (type === 'contacto') {
-      try {
-        await enviarContactoAOS(data);
-      } catch (e) {
-        console.error('CRM sync failed:', e.message);
-      }
     }
 
     // Non-blocking: confirmation
